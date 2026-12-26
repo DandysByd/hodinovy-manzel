@@ -30,7 +30,6 @@
   - ceny v ceníku
   - fotka a text v části O mně
   - výčet prací v části Co umím je NÁVRH, potvrdit s Davidem
-  - klíč Web3Forms: WEB3FORMS_KEY ve skriptu na konci souboru
   - po koupi domény: canonical, og:url a og:image níže, do strukturovaných dat přidat "url" a "telephone"
 -->
 
@@ -403,8 +402,8 @@
 <a class="mobile-call" href="tel:+420000000000">☎ Zavolat</a>
 
 <script>
-  // Klíč z https://web3forms.com (zdarma, založí se na Davidův e-mail). Bez něj formulář neodesílá.
-  const WEB3FORMS_KEY = 'DOPLNIT';
+  // Veřejný přístupový klíč Web3Forms. Umí jen poslat poptávku; proti zneužití chrání hCaptcha.
+  const WEB3FORMS_KEY = '34a8dac1-a352-4b3d-b07b-4d9cbced8b32';
   // Omezení odesílání z jednoho prohlížeče. Zastaví běžné zneužití stránky; přímé volání služby hlídá hCaptcha.
   const MIN_FILL_MS = 4000;      // rychlejší vyplnění zvládne jen robot
   const COOLDOWN_MS = 60000;     // nejvýš jedna poptávka za minutu
@@ -438,10 +437,6 @@
     if (missing) {
       say('Vyplňte prosím jméno, telefon a popis práce.', 'err');
       missing.focus();
-      return;
-    }
-    if (WEB3FORMS_KEY === 'DOPLNIT') {
-      say('Formulář zatím není zapojený.' + CALL_HINT, 'err');
       return;
     }
     const log = sentLog();
