@@ -357,21 +357,23 @@
         <form id="form" novalidate>
           <div>
             <label for="jmeno">Jméno</label>
-            <input id="jmeno" name="jmeno" autocomplete="name" required>
+            <input id="jmeno" name="jmeno" autocomplete="name" maxlength="80" required>
           </div>
           <div>
             <label for="telefon">Telefon</label>
-            <input id="telefon" name="telefon" type="tel" inputmode="tel" autocomplete="tel" required>
+            <input id="telefon" name="telefon" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required>
           </div>
           <div>
             <label for="misto">Obec nebo adresa</label>
-            <input id="misto" name="misto" autocomplete="street-address">
+            <input id="misto" name="misto" autocomplete="street-address" maxlength="120">
           </div>
           <div>
             <label for="popis">Co potřebujete udělat</label>
-            <textarea id="popis" name="popis" required></textarea>
+            <textarea id="popis" name="popis" maxlength="1500" required></textarea>
           </div>
           <input class="hp" type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <!-- Ochrana proti robotům. Aby byla povinná, musí se hCaptcha zapnout i v nastavení formuláře na app.web3forms.com. -->
+          <div class="h-captcha" data-captcha="true" data-theme="dark"></div>
           <p class="consent">Údaje z formuláře použiji jen k vyřízení vaší poptávky.</p>
           <div><button class="btn" type="submit">Odeslat poptávku</button></div>
           <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -403,6 +405,22 @@
 <script>
   // Klíč z https://web3forms.com (zdarma, založí se na Davidův e-mail). Bez něj formulář neodesílá.
   const WEB3FORMS_KEY = 'DOPLNIT';
+  // Omezení odesílání z jednoho prohlížeče. Zastaví běžné zneužití stránky; přímé volání služby hlídá hCaptcha.
+  const MIN_FILL_MS = 4000;      // rychlejší vyplnění zvládne jen robot
+  const COOLDOWN_MS = 60000;     // nejvýš jedna poptávka za minutu
+  const MAX_PER_DAY = 3;         // nejvýš tři poptávky za den
+  const loadedAt = Date.now();
+
+  function sentLog() {
+    try {
+      const day = Date.now() - 24 * 60 * 60 * 1000;
+      return JSON.parse(localStorage.getItem('poptavky') || '[]').filter((t) => t > day);
+    } catch { return []; }
+  }
+  function rememberSent() {
+    try { localStorage.setItem('poptavky', JSON.stringify([...sentLog(), Date.now()])); } catch {}
+  }
+
   const CALL_HINT = ' Zavolejte prosím na číslo uvedené vedle formuláře.';
 
   const form = document.getElementById('form');
@@ -426,7 +444,24 @@
       say('Formulář zatím není zapojený.' + CALL_HINT, 'err');
       return;
     }
+    const log = sentLog();
+    if (Date.now() - loadedAt < MIN_FILL_MS) {
+      say('To bylo moc rychlé. Zkuste to prosím za pár vteřin znovu.', 'err');
+      return;
+    }
+    if (log.length >= MAX_PER_DAY) {
+      say('Dnes už jste poslali několik poptávek.' + CALL_HINT, 'err');
+      return;
+    }
+    if (log.length && Date.now() - log[log.length - 1] < COOLDOWN_MS) {
+      say('Poptávku jste právě odeslali. Další můžete poslat za minutu.', 'err');
+      return;
+    }
     const data = Object.fromEntries(new FormData(form));
+    if (!data['h-captcha-response']) {
+      say('Potvrďte prosím, že nejste robot (zaškrtávací pole nad tlačítkem).', 'err');
+      return;
+    }
     data.access_key = WEB3FORMS_KEY;
     data.subject = 'Nová poptávka z webu: ' + data.jmeno;
     button.disabled = true;
@@ -440,13 +475,16 @@
       const json = await res.json();
       if (!json.success) throw new Error(json.message);
       form.reset();
+      rememberSent();
       say('Děkuji, poptávka dorazila. Ozvu se vám co nejdřív.', 'ok');
     } catch {
       say('Poptávku se nepodařilo odeslat.' + CALL_HINT, 'err');
     } finally {
       button.disabled = false;
+      if (window.hcaptcha) window.hcaptcha.reset();
     }
   });
 </script>
+<script src="https://web3forms.com/client/script.js" async defer></script>
 </body>
 </html>
